@@ -121,7 +121,7 @@
       <div class="fb" id="fb">
         <div id="fbTitle" style="font-weight:800;font-size:16px;"></div>
         <div id="fbDesc" style="font-size:13px;color:#d1d5db;"></div>
-        <button class="btn-main" id="nextBtn" onclick="nextQ()">ДАЛЕЕ</button>
+        <button class="btn-main" id="nextBtn" onclick="nextStep()">ДАЛЕЕ</button>
       </div>
     </div>
 
@@ -142,8 +142,7 @@
         <h2>🎉 Урок завершён</h2>
         <div id="sumLine" style="color:#ffc800;font-weight:800;"></div>
         <div id="sumErrs" style="display:flex;flex-direction:column;gap:8px;"></div>
-        <button class="btn-main" id="nextLessonBtn" onclick="startNextLesson()">Следующий урок</button>
-        <button class="btn-sec" onclick="goHome()">На главную</button>
+        <button class="btn-main" onclick="goHome()">На главную</button>
       </div>
     </div>
   </div>
@@ -152,7 +151,6 @@
     const REFILL = 600000;
     const GOAL = 50;
     const MAX_HP = 5;
-    const LESSON_STEP = 4;
     const LESSONS = [
       [1, "1. Старшая карта", "Что сильнее: пара или старшая карта?", ["A♠", "K♦"], ["Пара", "Старшая карта"], 0, "Любая пара сильнее старшей карты."],
       [1, "2. Пара", "A-K на руках, доска A-7-2. Что у вас?", ["A♥", "K♣"], ["Пара тузов", "Две пары"], 0, "Туз на руке + туз на доске = пара."],
@@ -198,7 +196,6 @@
     let audioCtx = null;
     let queue = [];
     let pos = 0;
-    let currentLessonIdx = 0;
     let practice = false;
     let locked = false;
     let stopOut = false;
@@ -304,19 +301,6 @@
       });
     }
 
-    function buildLessonQueue(idx) {
-      const lvl = LESSONS[idx][0];
-      const sameLevel = LESSONS
-        .map((_, i) => i)
-        .filter((i) => LESSONS[i][0] === lvl);
-      const startPos = sameLevel.indexOf(idx);
-      const result = [];
-      for (let k = 0; k < LESSON_STEP; k++) {
-        result.push(sameLevel[(startPos + k) % sameLevel.length]);
-      }
-      return result;
-    }
-
     function startLesson(idx) {
       syncHp();
       renderHud();
@@ -325,18 +309,12 @@
         return;
       }
       practice = false;
-      currentLessonIdx = idx;
-      queue = buildLessonQueue(idx);
-      pos = 0;
+      queue = LESSONS.map((_, i) => i);
+      pos = idx;
       sessionXp = 0;
       sessionErrs = [];
       show("quiz");
       renderQ();
-    }
-
-    function startNextLesson() {
-      const nextIdx = (currentLessonIdx + 1) % LESSONS.length;
-      startLesson(nextIdx);
     }
 
     function startPractice() {
@@ -363,7 +341,7 @@
 
       el("modeTag").textContent = practice
         ? `🏋️ ПРАКТИКА (${pos + 1}/${queue.length})`
-        : `${item[1]} • Вопрос ${pos + 1}/${queue.length}`;
+        : `${item[1]} • ${pos + 1}/${queue.length}`;
       el("qText").textContent = item[2];
       el("qBar").style.width = ((pos + 1) / queue.length) * 100 + "%";
       el("fb").className = "fb";
@@ -416,7 +394,7 @@
         fb.className = "fb show ok";
         fbTitle.textContent = `✅ Верно! +${gain} XP`;
         nextBtn.className = "btn-main";
-        nextBtn.textContent = pos + 1 < queue.length ? "ДАЛЕЕ" : "ЗАВЕРШИТЬ УРОК";
+        nextBtn.textContent = pos + 1 < queue.length ? "ДАЛЕЕ" : "ЗАВЕРШИТЬ";
       } else {
         btn.classList.add("bad");
         beep(210, 0.18);
@@ -432,7 +410,7 @@
           stopOut = true;
           nextBtn.textContent = "СЕРДЦА ЗАКОНЧИЛИСЬ";
         } else {
-          nextBtn.textContent = pos + 1 < queue.length ? "ДАЛЕЕ" : "ЗАВЕРШИТЬ УРОК";
+          nextBtn.textContent = pos + 1 < queue.length ? "ДАЛЕЕ" : "ЗАВЕРШИТЬ";
         }
         nextBtn.className = "btn-main bad";
       }
@@ -458,7 +436,7 @@
       });
     }
 
-    function nextQ() {
+    function nextStep() {
       if (stopOut) {
         show("out");
         return;
@@ -469,5 +447,16 @@
       } else {
         el("sumLine").textContent = `+${sessionXp} XP • Ошибок: ${sessionErrs.length}`;
         renderErrors();
-        el("nextLessonBtn").style.display = practice ? "none" : "block";
-   
+        show("sum");
+      }
+    }
+
+    setInterval(() => {
+      if (syncHp()) renderHud();
+      else renderRefillLabel();
+    }, 1000);
+
+    renderHome();
+  </script>
+</body>
+</html>
