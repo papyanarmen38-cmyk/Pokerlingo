@@ -2,96 +2,427 @@
 <html lang="ru">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#131f24" />
   <title>PokerLingo</title>
   <style>
-    body { background:#131f24; color:#fff; font-family:sans-serif; margin:0; padding:16px; }
-    .app { max-width:480px; margin:0 auto; }
-    .top { display:flex; justify-content:space-between; margin-bottom:14px; font-weight:800; }
-    .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-    button { background:#202f36; color:#fff; border:2px solid #37464f; border-radius:12px; padding:12px; font-weight:700; cursor:pointer; }
-    .ok { border-color:#58cc02; background:#1f3b1b; }
-    .bad { border-color:#ff4b4b; background:#3b1b1b; }
-    .box { display:none; background:#1b2a31; padding:16px; border-radius:14px; margin-top:12px; }
-    .box.show { display:block; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #131f24; color: #fff; min-height: 100vh; display: flex; justify-content: center; }
+    .app { width: 100%; max-width: 480px; min-height: 100vh; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; padding-bottom: 10px; border-bottom: 2px solid #202f36; }
+    .brand { font-weight: 900; font-size: 17px; }
+    .stats { display: flex; gap: 8px; align-items: center; }
+    .stat { background: #1b2a31; padding: 5px 9px; border-radius: 10px; font-weight: 800; font-size: 13px; }
+    .xp { color: #ffc800; }
+    .hearts { color: #ff4b4b; }
+    .streak { color: #ff9600; }
+    .btn-icon { background: #202f36; border: 1px solid #37464f; color: #fff; border-radius: 10px; padding: 6px 9px; font-weight: 700; cursor: pointer; }
+    .goal { background: #1b2a31; border: 1px solid #2c3e47; border-radius: 14px; padding: 12px; }
+    .goal-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 8px; }
+    .bar { height: 10px; background: #0f181c; border-radius: 99px; overflow: hidden; }
+    .bar > div { height: 100%; background: #ffc800; width: 0%; transition: width 0.25s; }
+    .goal-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .lvl { font-size: 17px; font-weight: 800; margin: 12px 0 8px; color: #58cc02; }
+    .lvl.mid { color: #1cb0f6; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .lesson {
+      background: #202f36; border: 2px solid #37464f; border-bottom: 4px solid #37464f;
+      border-radius: 14px; padding: 12px 10px; color: #fff; font-weight: 700; font-size: 13px;
+      text-align: center; cursor: pointer; transition: transform 0.08s;
+    }
+    .lesson:active { transform: translateY(2px); border-bottom-width: 2px; }
+    .lesson.mid { border-color: #1cb0f6; }
+    .lesson.done { background: #1f3b1b; border-color: #58cc02; }
+    .screen { display: none; flex-direction: column; flex: 1; }
+    .screen.active { display: flex; }
+    .q-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .q-prog { flex: 1; height: 12px; background: #202f36; border-radius: 99px; overflow: hidden; }
+    .q-prog > div { height: 100%; background: #58cc02; width: 0%; transition: width 0.2s; }
+    .q-text { font-size: 19px; font-weight: 800; margin-bottom: 14px; line-height: 1.35; }
+    .cards { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px; }
+    .card {
+      width: 58px; height: 82px; background: #fff; color: #111; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 20px;
+      box-shadow: 0 4px 0 #cbd5e1;
+    }
+    .card.red { color: #e11d48; }
+    .opts { display: flex; flex-direction: column; gap: 10px; }
+    .opt {
+      background: #202f36; border: 2px solid #37464f; border-bottom: 4px solid #37464f;
+      border-radius: 14px; padding: 13px 14px; color: #fff; font-weight: 700; font-size: 15px;
+      text-align: left; cursor: pointer;
+    }
+    .opt.ok { background: #1f3b1b; border-color: #58cc02; color: #89e219; }
+    .opt.bad { background: #3b1b1b; border-color: #ff4b4b; color: #ff7878; }
+    .fb {
+      margin-top: auto; background: #202f36; border: 2px solid #37464f;
+      border-radius: 14px; padding: 14px; display: none; flex-direction: column; gap: 10px;
+    }
+    .fb.show { display: flex; }
+    .fb.ok { border-color: #58cc02; background: #192f16; }
+    .fb.bad { border-color: #ff4b4b; background: #2f1616; }
+    .btn-main {
+      background: #58cc02; border: none; border-bottom: 4px solid #46a302; color: #fff;
+      font-weight: 800; font-size: 15px; padding: 13px; border-radius: 14px; cursor: pointer; width: 100%;
+    }
+    .btn-main.bad { background: #ff4b4b; border-bottom-color: #d93636; }
+    .btn-sec {
+      background: #202f36; border: 2px solid #37464f; color: #fff;
+      font-weight: 800; font-size: 14px; padding: 12px; border-radius: 14px; cursor: pointer; width: 100%;
+    }
+    .card-box {
+      background: #1b2a31; border: 2px solid #37464f; border-radius: 16px;
+      padding: 20px 16px; display: flex; flex-direction: column; gap: 12px; margin-top: 16px;
+    }
+    .err { background: #131f24; border-left: 3px solid #ff4b4b; border-radius: 10px; padding: 10px; font-size: 13px; line-height: 1.4; }
   </style>
 </head>
 <body>
-<div class="app">
-  <div class="top">
-    <span>♠ PokerLingo</span>
-    <span>⚡ <span id="xp">0</span> | ❤️ <span id="hp">5</span></span>
+  <div class="app">
+    <div class="topbar">
+      <div class="brand">♠ PokerLingo</div>
+      <div class="stats">
+        <div class="stat streak">🔥 <span id="streak">0</span></div>
+        <div class="stat xp">⚡ <span id="xp">0</span></div>
+        <div class="stat hearts">❤️ <span id="hp">5</span></div>
+        <button class="btn-icon" id="sndBtn" onclick="toggleSnd()">🔊</button>
+      </div>
+    </div>
+
+    <div id="home" class="screen active">
+      <div class="goal">
+        <div class="goal-top">
+          <span>Цель дня: <span id="dayXp">0</span> / 50 XP</span>
+          <span id="refill">❤️ полные</span>
+        </div>
+        <div class="bar"><div id="dayBar"></div></div>
+        <div class="goal-actions">
+          <button class="btn-icon" onclick="startPractice()">🏋️ Практика (без ❤️)</button>
+          <button class="btn-icon" onclick="refillTest()">➕ +5 ❤️ (тест)</button>
+        </div>
+      </div>
+      <div class="lvl">Уровень 1: Новичок (12 уроков)</div>
+      <div class="grid" id="beg"></div>
+      <div class="lvl mid">Уровень 2: Средний (12 уроков)</div>
+      <div class="grid" id="mid"></div>
+    </div>
+
+    <div id="quiz" class="screen">
+      <div class="q-head">
+        <button class="btn-icon" onclick="goHome()">✕</button>
+        <div class="q-prog"><div id="qBar"></div></div>
+        <div class="stat hearts">❤️ <span id="qHp">5</span></div>
+      </div>
+      <div id="modeTag" style="font-size:12px;color:#1cb0f6;font-weight:800;margin-bottom:8px;"></div>
+      <div class="q-text" id="qText"></div>
+      <div class="cards" id="qCards"></div>
+      <div class="opts" id="qOpts"></div>
+      <div class="fb" id="fb">
+        <div id="fbTitle" style="font-weight:800;font-size:16px;"></div>
+        <div id="fbDesc" style="font-size:13px;color:#d1d5db;"></div>
+        <button class="btn-main" id="nextBtn" onclick="nextQ()">ДАЛЕЕ</button>
+      </div>
+    </div>
+
+    <div id="out" class="screen">
+      <div class="card-box">
+        <h2>💔 Сердца закончились</h2>
+        <p style="color:#cbd5e1;font-size:14px;line-height:1.45;">
+          Урок остановлен. Жди автовосстановление (+1 ❤️ каждые 10 мин), иди в практику или сбрось сердца для теста.
+        </p>
+        <button class="btn-main" onclick="refillTest()">Восстановить 5 ❤️ (тест)</button>
+        <button class="btn-sec" onclick="startPractice()">🏋️ Практика (без ❤️)</button>
+        <button class="btn-sec" onclick="goHome()">На главную</button>
+      </div>
+    </div>
+
+    <div id="sum" class="screen">
+      <div class="card-box">
+        <h2>🎉 Урок завершён</h2>
+        <div id="sumLine" style="color:#ffc800;font-weight:800;"></div>
+        <div id="sumErrs" style="display:flex;flex-direction:column;gap:8px;"></div>
+        <button class="btn-main" onclick="goHome()">На главную</button>
+      </div>
+    </div>
   </div>
-  <div style="display:flex; gap:8px; margin-bottom:12px;">
-    <button onclick="resetHp()">+5 ❤️ (тест)</button>
-    <button onclick="practice=!practice; alert(practice?'Практика без ❤️':'Обычный режим')">Режим</button>
-  </div>
-  <div class="grid" id="grid"></div>
-  <div class="box" id="quiz">
-    <div id="q" style="font-weight:800; margin-bottom:10px;"></div>
-    <div id="opts" style="display:flex; flex-direction:column; gap:8px;"></div>
-    <div id="msg" style="margin-top:12px; font-weight:700;"></div>
-    <button id="nextBtn" style="margin-top:10px; display:none;" onclick="closeQuiz()">На главную</button>
-  </div>
-</div>
-<script>
-const lessons = [
-  { t:"1. Пара vs старшая", q:"Что сильнее: пара или старшая карта?", o:["Пара","Старшая карта"], a:0 },
-  { t:"2. Флаш vs стрит", q:"Что сильнее: флаш или стрит?", o:["Флаш","Стрит"], a:0 },
-  { t:"3. Флоп", q:"Сколько карт на флопе?", o:["3 карты","1 карта"], a:0 },
-  { t:"4. UTG 7-2o", q:"7-2o на UTG: что делаем?", o:["Фолд","Рейз"], a:0 },
-  { t:"5. Пуш 10 BB", q:"10 BB на BTN с A5s:", o:["Олл-ин","Фолд"], a:0 },
-  { t:"6. Тильт", q:"После бэд-бита лучше:", o:["Пауза","Олл-ин"], a:0 }
-];
-let xp = +localStorage.getItem("xp") || 0;
-let hp = +(localStorage.getItem("hp") ?? 5);
-let practice = false;
-function hud(){
-  document.getElementById("xp").textContent = xp;
-  document.getElementById("hp").textContent = hp;
-  localStorage.setItem("xp", xp); localStorage.setItem("hp", hp);
-}
-function resetHp(){ hp = 5; hud(); }
-function render(){
-  hud();
-  const g = document.getElementById("grid"); g.innerHTML = "";
-  lessons.forEach((l,i)=>{
-    const b = document.createElement("button");
-    b.textContent = l.t;
-    b.onclick = ()=>openQ(i);
-    g.appendChild(b);
-  });
-}
-function openQ(i){
-  if(!practice && hp <= 0){ alert("Сердца закончились! Нажми +5 ❤️ или включи практику."); return; }
-  const l = lessons[i];
-  const box = document.getElementById("quiz"); box.className = "box show";
-  document.getElementById("q").textContent = l.q;
-  document.getElementById("msg").textContent = "";
-  document.getElementById("nextBtn").style.display = "none";
-  const opts = document.getElementById("opts"); opts.innerHTML = "";
-  l.o.forEach((txt,idx)=>{
-    const b = document.createElement("button");
-    b.textContent = txt;
-    b.onclick = ()=>{
-      if(idx === l.a){
-        b.className = "ok"; xp += 10;
-        document.getElementById("msg").textContent = "✅ Верно! +10 XP";
-      } else {
-        b.className = "bad";
-        if(!practice) hp = Math.max(0, hp - 1);
-        document.getElementById("msg").textContent = hp <= 0 && !practice
-          ? "❌ Ошибка! Сердца закончились — урок остановлен."
-          : "❌ Неверно!";
+
+  <script>
+    const REFILL = 600000;
+    const GOAL = 50;
+    const LESSONS = [
+      [1, "1. Старшая карта", "Что сильнее: пара или старшая карта?", ["A♠", "K♦"], ["Пара", "Старшая карта"], 0, "Любая пара сильнее старшей карты."],
+      [1, "2. Пара", "A-K на руках, доска A-7-2. Что у вас?", ["A♥", "K♣"], ["Пара тузов", "Две пары"], 0, "Туз на руке + туз на доске = пара."],
+      [1, "3. Сет", "Сколько карт одного ранга нужно для сета?", ["8♠", "8♦", "8♣"], ["Три", "Четыре"], 0, "Сет — три карты одного ранга."],
+      [1, "4. Стрит", "Что такое стрит?", ["5♠", "6♦", "7♣", "8♥", "9♠"], ["5 карт подряд", "5 одной масти"], 0, "Пять последовательных карт."],
+      [1, "5. Флаш", "Что сильнее: флаш или стрит?", ["2♥", "5♥", "9♥", "J♥", "K♥"], ["Флаш", "Стрит"], 0, "Флаш старше стрита."],
+      [1, "6. Фулл-хаус", "Из чего состоит фулл-хаус?", ["Q♠", "Q♦", "Q♣", "4♥", "4♠"], ["Тройка + пара", "Две пары"], 0, "Три одной + две другой."],
+      [1, "7. Каре", "Что старше: каре или фулл-хаус?", ["J♠", "J♦", "J♣", "J♥"], ["Каре", "Фулл-хаус"], 0, "Каре бьёт фулл-хаус."],
+      [1, "8. Блайнды", "Кто ставит обязательные ставки?", ["SB", "BB"], ["SB и BB", "Только BTN"], 0, "Блайнды запускают банк."],
+      [1, "9. Флоп", "Сколько карт открывают на флопе?", ["?", "?", "?"], ["3 карты", "1 карту"], 0, "На флопе 3 общие карты."],
+      [1, "10. Ривер", "Сколько карт на ривере?", ["?"], ["1 карту", "2 карты"], 0, "Ривер — 5-я и последняя карта."],
+      [1, "11. Чек", "Ставок нет. Что нажать бесплатно?", ["A♣", "2♦"], ["Чек", "Фолд"], 0, "Бесплатный чек сохраняет эквити."],
+      [1, "12. Позиция", "Какая позиция лучшая?", ["BTN"], ["Баттон", "UTG"], 0, "Баттон ходит последним."],
+      [2, "1. UTG 7-2o", "Ранняя позиция, 7-2o. Действие?", ["7♠", "2♦"], ["Фолд", "Рейз"], 0, "7-2o — чистый фолд."],
+      [2, "2. Опен BTN", "Все сфолдили на BTN. Рука K-9s.", ["K♠", "9♠"], ["Рейз", "Фолд"], 0, "K9s — сильный опен с баттона."],
+      [2, "3. Пуш 10 BB", "10 BB на BTN, рука A-5s.", ["A♥", "5♥"], ["Олл-ин", "Фолд"], 0, "Одномастный туз в 10 BB — пуш."],
+      [2, "4. 3-бет пот", "Вы открыли AK, получили 3-бет.", ["A♦", "K♣"], ["4-бет/колл", "Фолд"], 0, "AK не выбрасывают на обычный 3-бет."],
+      [2, "5. Шансы банка", "Банк 100, бет 50. Колл в 50 — это:", ["100", "50"], ["25% эквити", "50% эквити"], 0, "50 в 200 = 25%."],
+      [2, "6. Ауты", "Флаш-дро на флопе. Сколько аутов?", ["A♥", "9♥", "2♥", "7♥"], ["9 аутов", "4 аута"], 0, "Из 13 карт масти осталось 9."],
+      [2, "7. Защита BB", "Мин-рейз с BTN, у вас Q-8s на BB.", ["Q♣", "8♣"], ["Колл", "Фолд"], 0, "Q8s хорошо защищается."],
+      [2, "8. Контбет", "Сухой флоп K-7-2, у вас A-K.", ["A♠", "K♦"], ["Контбет", "Чек-фолд"], 0, "Добираем с топ-парой."],
+      [2, "9. Полублеф", "Зачем ставить с флаш-дро?", ["J♠", "10♠"], ["Фолд или усиление", "Просто так"], 0, "Два пути к банку."],
+      [2, "10. Пуш SB", "12 BB на SB, рука 8-8.", ["8♠", "8♦"], ["Олл-ин", "Фолд"], 0, "Карманные восьмёрки — пуш."],
+      [2, "11. Сет-майнинг", "Когда коллировать 2-2 под сет?", ["2♥", "2♣"], ["Глубокий стек", "10 BB"], 0, "Нужен глубокий стек."],
+      [2, "12. Тильт", "Бэд-бит. Лучшее решение?", ["!"], ["Пауза", "Олл-ин"], 0, "Пауза спасает банкролл."]
+    ];
+
+    const el = (id) => document.getElementById(id);
+    const dayKey = () => new Date().toISOString().slice(0, 10);
+
+    let xp = Number(localStorage.getItem("pl_xp") || 0);
+    let hp = Number(localStorage.getItem("pl_hp") ?? 5);
+    let ts = Number(localStorage.getItem("pl_ts") || Date.now());
+    let streak = Number(localStorage.getItem("pl_st") || 0);
+    let lastDay = localStorage.getItem("pl_ld") || "";
+    let dayXp = Number(localStorage.getItem("pl_dx_" + dayKey()) || 0);
+    let done = JSON.parse(localStorage.getItem("pl_dn") || "[]");
+    let snd = localStorage.getItem("pl_snd") !== "0";
+
+    let queue = [];
+    let pos = 0;
+    let practice = false;
+    let locked = false;
+    let stopOut = false;
+    let sessionXp = 0;
+    let sessionErrs = [];
+
+    function beep(freq, dur = 0.12) {
+      if (!snd) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.value = 0.07;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + dur);
+      } catch {}
+    }
+
+    function toggleSnd() {
+      snd = !snd;
+      localStorage.setItem("pl_snd", snd ? "1" : "0");
+      renderHud();
+    }
+
+    function syncHp() {
+      if (hp >= 5) {
+        ts = Date.now();
+        return;
       }
-      hud();
-      document.getElementById("nextBtn").style.display = "block";
-    };
-    opts.appendChild(b);
-  });
-}
-function closeQuiz(){ document.getElementById("quiz").className = "box"; }
-render();
-</script>
+      const now = Date.now();
+      const gained = Math.floor((now - ts) / REFILL);
+      if (gained > 0) {
+        hp = Math.min(5, hp + gained);
+        ts = hp >= 5 ? now : ts + gained * REFILL;
+      }
+    }
+
+    function save() {
+      localStorage.setItem("pl_xp", xp);
+      localStorage.setItem("pl_hp", hp);
+      localStorage.setItem("pl_ts", ts);
+      localStorage.setItem("pl_st", streak);
+      localStorage.setItem("pl_ld", lastDay);
+      localStorage.setItem("pl_dx_" + dayKey(), dayXp);
+      localStorage.setItem("pl_dn", JSON.stringify(done));
+    }
+
+    function renderHud() {
+      syncHp();
+      el("xp").textContent = xp;
+      el("hp").textContent = hp;
+      el("qHp").textContent = hp;
+      el("streak").textContent = streak;
+      el("dayXp").textContent = dayXp;
+      el("dayBar").style.width = Math.min(100, (dayXp / GOAL) * 100) + "%";
+      el("sndBtn").textContent = snd ? "🔊" : "🔇";
+
+      if (hp >= 5) {
+        el("refill").textContent = "❤️ полные";
+      } else {
+        const rem = Math.max(0, REFILL - ((Date.now() - ts) % REFILL));
+        const min = Math.floor(rem / 60000);
+        const sec = Math.floor((rem % 60000) / 1000);
+        el("refill").textContent = `+1 ❤️ ${min}:${String(sec).padStart(2, "0")}`;
+      }
+      save();
+    }
+
+    function show(id) {
+      document.querySelectorAll(".screen").forEach((s) => s.classList.remove("active"));
+      el(id).classList.add("active");
+    }
+
+    function goHome() {
+      show("home");
+      renderHome();
+    }
+
+    function renderHome() {
+      renderHud();
+      const beg = el("beg");
+      const mid = el("mid");
+      beg.innerHTML = "";
+      mid.innerHTML = "";
+
+      LESSONS.forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.className = "lesson" + (item[0] === 2 ? " mid" : "") + (done.includes(idx) ? " done" : "");
+        btn.textContent = (done.includes(idx) ? "✅ " : "") + item[1];
+        btn.onclick = () => startLesson(idx);
+        (item[0] === 1 ? beg : mid).appendChild(btn);
+      });
+    }
+
+    function startLesson(idx) {
+      syncHp();
+      if (hp <= 0) {
+        show("out");
+        return;
+      }
+      practice = false;
+      queue = [idx];
+      pos = 0;
+      sessionXp = 0;
+      sessionErrs = [];
+      show("quiz");
+      renderQ();
+    }
+
+    function startPractice() {
+      practice = true;
+      queue = LESSONS.map((_, i) => i).sort(() => Math.random() - 0.5).slice(0, 6);
+      pos = 0;
+      sessionXp = 0;
+      sessionErrs = [];
+      show("quiz");
+      renderQ();
+    }
+
+    function refillTest() {
+      hp = 5;
+      ts = Date.now();
+      save();
+      goHome();
+    }
+
+    function renderQ() {
+      locked = false;
+      stopOut = false;
+      const item = LESSONS[queue[pos]];
+
+      el("modeTag").textContent = practice ? "🏋️ ПРАКТИКА (БЕЗ ❤️)" : "УРОК • " + item[1];
+      el("qText").textContent = item[2];
+      el("qBar").style.width = ((pos + 1) / queue.length) * 100 + "%";
+      el("fb").className = "fb";
+      renderHud();
+
+      const cards = el("qCards");
+      cards.innerHTML = "";
+      item[3].forEach((c) => {
+        const d = document.createElement("div");
+        d.className = "card" + (c.includes("♥") || c.includes("♦") ? " red" : "");
+        d.textContent = c;
+        cards.appendChild(d);
+      });
+
+      const opts = el("qOpts");
+      opts.innerHTML = "";
+      item[4].forEach((opt, optIdx) => {
+        const btn = document.createElement("button");
+        btn.className = "opt";
+        btn.textContent = opt;
+        btn.onclick = () => pick(optIdx, btn);
+        opts.appendChild(btn);
+      });
+    }
+
+    function pick(optIdx, btn) {
+      if (locked) return;
+      locked = true;
+      const idx = queue[pos];
+      const item = LESSONS[idx];
+      const fb = el("fb");
+      const fbTitle = el("fbTitle");
+      const nextBtn = el("nextBtn");
+
+      if (optIdx === item[5]) {
+        btn.classList.add("ok");
+        const gain = practice ? 5 : 10;
+        xp += gain;
+        dayXp += gain;
+        sessionXp += gain;
+
+        const today = dayKey();
+        if (lastDay !== today) {
+          const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+          streak = lastDay === yesterday ? streak + 1 : 1;
+          lastDay = today;
+        }
+        if (!practice && !done.includes(idx)) done.push(idx);
+        beep(660);
+
+        fb.className = "fb show ok";
+        fbTitle.textContent = `✅ Верно! +${gain} XP`;
+        nextBtn.className = "btn-main";
+        nextBtn.textContent = "ДАЛЕЕ";
+      } else {
+        btn.classList.add("bad");
+        beep(210, 0.18);
+        sessionErrs.push({ t: item[1], c: item[4][optIdx], r: item[4][item[5]], e: item[6] });
+
+        if (!practice) {
+          if (hp === 5) ts = Date.now();
+          hp = Math.max(0, hp - 1);
+        }
+        fb.className = "fb show bad";
+        fbTitle.textContent = "❌ Неверно";
+        if (!practice && hp <= 0) {
+          stopOut = true;
+          nextBtn.textContent = "СЕРДЦА ЗАКОНЧИЛИСЬ";
+        } else {
+          nextBtn.textContent = "ДАЛЕЕ";
+        }
+        nextBtn.className = "btn-main bad";
+      }
+
+      el("fbDesc").textContent = item[6];
+      renderHud();
+    }
+
+    function nextQ() {
+      if (stopOut) {
+        show("out");
+        return;
+      }
+      if (pos + 1 < queue.length) {
+        pos++;
+        renderQ();
+      } else {
+        el("sumLine").textContent = `+${sessionXp} XP • Ошибок: ${sessionErrs.length}`;
+        el("sumErrs").innerHTML = sessionErrs
+          .map((e) => `<div class="err"><b>${e.t}</b>: ${e.c} → ${e.r}<br><span style="color:#94a3b8">${e.e}</span></div>`)
+          .join("");
+        show("sum");
+      }
+    }
+
+    setInterval(renderHud, 1000);
+    renderHome();
+  </script>
 </body>
 </html>
