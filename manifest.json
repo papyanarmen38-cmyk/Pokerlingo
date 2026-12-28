@@ -1,0 +1,23 @@
+{
+  "name": "PokerLingo",
+  "short_name": "PokerLingo",
+  "description": "Покерный тренажёр: комбинации, позиции, пуш-фолд и практика без риска.",
+  "start_url": "/Pokerlingo/",
+  "scope": "/Pokerlingo/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#131f24",
+  "theme_color": "#131f24",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
