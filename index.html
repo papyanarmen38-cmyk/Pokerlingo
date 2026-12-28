@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PokerLingo — Пробная версия</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #131f24; color: #fff; min-height: 100vh; display: flex; flex-direction: column; align-items: center; }
+    .app { width: 100%; max-width: 480px; min-height: 100vh; display: flex; flex-direction: column; padding: 16px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; padding: 8px 4px 16px; border-bottom: 2px solid #202f36; margin-bottom: 16px; }
+    .stat { font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 6px; }
+    .xp { color: #ffc800; }
+    .hearts { color: #ff4b4b; }
+    .level-title { font-size: 20px; font-weight: 800; margin: 18px 0 12px; color: #58cc02; }
+    .level-title.mid { color: #1cb0f6; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .lesson-btn {
+      background: #202f36; border: 2px solid #37464f; border-bottom: 5px solid #37464f;
+      border-radius: 16px; padding: 16px 12px; color: #fff; font-weight: 700; font-size: 14px;
+      text-align: center; cursor: pointer; transition: transform 0.1s;
+    }
+    .lesson-btn:active { transform: translateY(3px); border-bottom-width: 2px; }
+    .lesson-btn.done { background: #1f3b1b; border-color: #58cc02; }
+    .lesson-btn.mid { border-color: #1cb0f6; }
+    .screen { display: none; flex-direction: column; flex: 1; }
+    .screen.active { display: flex; }
+    .q-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .back-btn { background: none; border: none; color: #afafaf; font-size: 24px; cursor: pointer; }
+    .progress-bar { flex: 1; height: 14px; background: #202f36; border-radius: 99px; margin: 0 12px; overflow: hidden; }
+    .progress-fill { height: 100%; background: #58cc02; width: 0%; transition: width 0.3s; }
+    .q-text { font-size: 20px; font-weight: 800; margin-bottom: 20px; line-height: 1.35; }
+    .cards { display: flex; gap: 10px; justify-content: center; margin-bottom: 24px; }
+    .card {
+      width: 64px; height: 92px; background: #fff; color: #111; border-radius: 10px;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 24px; font-weight: 900; box-shadow: 0 4px 0 #cbd5e1;
+    }
+    .card.red { color: #e11d48; }
+    .options { display: flex; flex-direction: column; gap: 12px; }
+    .opt-btn {
+      background: #202f36; border: 2px solid #37464f; border-bottom: 4px solid #37464f;
+      border-radius: 14px; padding: 14px 16px; color: #fff; font-size: 16px; font-weight: 700;
+      text-align: left; cursor: pointer;
+    }
+    .opt-btn.correct { background: #1f3b1b; border-color: #58cc02; color: #89e219; }
+    .opt-btn.wrong { background: #3b1b1b; border-color: #ff4b4b; color: #ff7878; }
+    .feedback {
+      margin-top: auto; padding: 16px; border-radius: 16px; background: #202f36;
+      border: 2px solid #37464f; display: none; flex-direction: column; gap: 12px;
+    }
+    .feedback.show { display: flex; }
+    .feedback.ok { border-color: #58cc02; background: #192f16; }
+    .feedback.bad { border-color: #ff4b4b; background: #2f1616; }
+    .next-btn {
+      background: #58cc02; border: none; border-bottom: 4px solid #46a302; color: #fff;
+      font-weight: 800; font-size: 16px; padding: 14px; border-radius: 14px; cursor: pointer;
+    }
+    .next-btn.bad { background: #ff4b4b; border-bottom-color: #d93636; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="topbar">
+      <div class="stat">♠ PokerLingo</div>
+      <div style="display:flex; gap:14px;">
+        <div class="stat xp">⚡ <span id="xpVal">0</span></div>
+        <div class="stat hearts">❤️ <span id="heartsVal">5</span></div>
+      </div>
+    </div>
+
+    <div id="homeScreen" class="screen active">
+      <div class="level-title">Уровень 1: Новичок (с нуля)</div>
+      <div class="grid" id="begGrid"></div>
+      <div class="level-title mid">Уровень 2: Средний (практика)</div>
+      <div class="grid" id="midGrid"></div>
+    </div>
+
+    <div id="quizScreen" class="screen">
+      <div class="q-header">
+        <button class="back-btn" onclick="goHome()">✕</button>
+        <div class="progress-bar"><div class="progress-fill" id="progFill"></div></div>
+        <div class="stat hearts">❤️ <span id="qHearts">5</span></div>
+      </div>
+      <div class="q-text" id="qText"></div>
+      <div class="cards" id="qCards"></div>
+      <div class="options" id="qOptions"></div>
+      <div class="feedback" id="feedback">
+        <div id="fbTitle" style="font-weight:800; font-size:18px;"></div>
+        <div id="fbDesc" style="font-size:14px; color:#d1d5db;"></div>
+        <button class="next-btn" id="nextBtn" onclick="nextQuestion()">ДАЛЕЕ</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const lessons = [
+      // Новичок (12 уроков)
+      { lvl: 1, title: "1. Старшая карта", q: "Какая комбинация сильнее: пара или старшая карта?", cards: ["A♠","K♦"], opts: ["Пара", "Старшая карта"], ans: 0, exp: "Любая пара всегда бьёт старшую карту." },
+      { lvl: 1, title: "2. Пара и две пары", q: "У вас на руках A-K, на доске A-7-2. Какая у вас комбинация?", cards: ["A♥","K♣"], opts: ["Одна пара (тузы)", "Две пары", "Старшая карта"], ans: 0, exp: "Туз на руке + туз на доске = одна пара." },
+      { lvl: 1, title: "3. Сет (Тройка)", q: "Сколько одинаковых карт по рангу нужно для тройки (сета)?", cards: ["8♠","8♦","8♣"], opts: ["Три", "Четыре", "Две"], ans: 0, exp: "Тройка — это три карты одного ранга." },
+      { lvl: 1, title: "4. Стрит", q: "Что такое стрит?", cards: ["5♠","6♦","7♣","8♥","9♠"], opts: ["5 карт подряд по рангу", "5 карт одной масти", "3 карты + 2 карты"], ans: 0, exp: "Стрит — это пять последовательных карт любых мастей." },
+      { lvl: 1, title: "5. Флаш", q: "Что сильнее: стрит или флаш?", cards: ["2♥","5♥","9♥","J♥","K♥"], opts: ["Флаш", "Стрит"], ans: 0, exp: "Флаш (5 карт одной масти) старше стрита." },
+      { lvl: 1, title: "6. Фулл-хаус", q: "Из чего состоит фулл-хаус?", cards: ["Q♠","Q♦","Q♣","4♥","4♠"], opts: ["Тройка + пара", "Две пары", "Четыре одинаковые"], ans: 0, exp: "Фулл-хаус = три карты одного ранга и две другого." },
+      { lvl: 1, title: "7. Каре и выше", q: "Какая комбинация старше: каре или фулл-хаус?", cards: ["J♠","J♦","J♣","J♥"], opts: ["Каре", "Фулл-хаус"], ans: 0, exp: "Каре (4 одинаковые карты) бьёт фулл-хаус." },
+      { lvl: 1, title: "8. Блайнды", q: "Кто ставит обязательные ставки вслепую до раздачи?", cards: ["SB","BB"], opts: ["Малый и большой блайнд", "Баттон (дилер)", "Все игроки"], ans: 0, exp: "Малый (SB) и большой (BB) блайнды запускают банк." },
+      { lvl: 1, title: "9. Улицы торговли", q: "Сколько карт открывают на флопе?", cards: ["?","?","?"], opts: ["3 карты", "1 карту", "5 карт"], ans: 0, exp: "На флопе выкладывают сразу 3 общие карты." },
+      { lvl: 1, title: "10. Тёрн и ривер", q: "Сколько карт открывают на ривере?", cards: ["?"], opts: ["1 последнюю карту", "2 карты", "3 карты"], ans: 0, exp: "Ривер — это 5-я и последняя общая карта на столе." },
+      { lvl: 1, title: "11. Чек и фолд", q: "Если до вас никто не ставил, что лучше нажать бесплатно?", cards: ["A♣","2♦"], opts: ["Чек (Check)", "Фолд (Fold)"], ans: 0, exp: "Если ставок нет, выкидывать карты бессмысленно — можно бесплатно нажать чек." },
+      { lvl: 1, title: "12. Позиции", q: "Какая позиция за столом самая выгодная?", cards: ["BTN"], opts: ["Баттон (дилер)", "UTG (первый)"], ans: 0, exp: "Баттон действует последним на всех улицах после флопа." },
+      // Средний (12 уроков)
+      { lvl: 2, title: "1. Префлоп UTG", q: "Ранняя позиция (UTG), 100 BB. Рука: 7-2 разномастные. Действие?", cards: ["7♠","2♦"], opts: ["Фолд", "Рейз", "Колл"], ans: 0, exp: "7-2o — худшая рука в холдеме, из UTG это чистый фолд." },
+      { lvl: 2, title: "2. Открытие с BTN", q: "Все сфолдили до вас на баттоне (BTN). Рука: K-9 одномастные.", cards: ["K♠","9♠"], opts: ["Рейз (опен)", "Фолд"], ans: 0, exp: "На баттоне K9s — отличная рука для открытия." },
+      { lvl: 2, title: "3. Push/Fold 10 BB", q: "Турнир, у вас 10 BB на баттоне. Все сфолдили. Рука: A-5 одномастные.", cards: ["A♥","5♥"], opts: ["Олл-ин (Push)", "Фолд"], ans: 0, exp: "В коротком стеке 10 BB любой одномастный туз с баттона — прибыльный пуш." },
+      { lvl: 2, title: "4. 3-бет пот", q: "Вы открыли A-K, оппонент сделал 3-бет. Ваше базовое действие?", cards: ["A♦","K♣"], opts: ["4-бет или колл", "Фолд"], ans: 0, exp: "AK — премиум-рука, фолдить её на обычный 3-бет нельзя." },
+      { lvl: 2, title: "5. Шансы банка", q: "В банке 100 фишек, оппонент ставит 50. Сколько нужно на колл?", cards: ["100","50"], opts: ["50 фишек (25% эквити)", "100 фишек (50% эквити)"], ans: 0, exp: "Колл 50 в общий банк 200 (100+50+50) требует всего 25% эквити." },
+      { lvl: 2, title: "6. Ауты на флаш", q: "У вас на флопе 4 карты одной масти (флаш-дро). Сколько аутов?", cards: ["A♥","9♥","2♥","7♥"], opts: ["9 аутов", "4 аута", "12 аутов"], ans: 0, exp: "В колоде 13 карт одной масти. 4 уже видны, осталось 9." },
+      { lvl: 2, title: "7. Защита BB", q: "Баттон открылся мин-рейзом 2 BB. У вас на BB рука Q-8s.", cards: ["Q♣","8♣"], opts: ["Колл", "Фолд"], ans: 0, exp: "Против мин-рейза с баттона одномастная дама хорошо защищается коллом." },
+      { lvl: 2, title: "8. Контбет (C-bet)", q: "Вы были агрессором на префлопе, вышел сухой флоп K-7-2. Ваше действие?", cards: ["A♠","K♦"], opts: ["Контбет (небольшая ставка)", "Чек-фолд"], ans: 0, exp: "С топ-парой и топ-кикером нужно добирать ставкой." },
+      { lvl: 2, title: "9. Полублеф", q: "Вы ставите с флаш-дро на флопе. Зачем?", cards: ["J♠","10♠"], opts: ["Можем забрать банк сразу или усилиться", "Просто так"], ans: 0, exp: "Полублеф даёт два пути к победе: фолд оппонента или улучшение." },
+      { lvl: 2, title: "10. Короткий стек 12 BB", q: "На SB 12 BB, все сфолдили. Рука: 8-8.", cards: ["8♠","8♦"], opts: ["Олл-ин (Push)", "Фолд"], ans: 0, exp: "Карманные восьмёрки в стеке 12 BB против BB — железобетонный олл-ин." },
+      { lvl: 2, title: "11. Сет-майнинг", q: "Когда выгоднее коллировать с мелкой парой (2-2) под сет?", cards: ["2♥","2♣"], opts: ["В глубоких стеках (100+ BB)", "В стеке 10 BB"], ans: 0, exp: "Сет попадает раз в ~8 раз, поэтому нужен большой стек для окупаемости." },
+      { lvl: 2, title: "12. Тильт", q: "Вы проиграли обидную раздачу (бэд-бит). Лучшее решение?", cards: ["!"], opts: ["Сделать паузу", "Сразу олл-ин на эмоциях"], ans: 0, exp: "Дисциплина и пауза сохраняют банкролл лучше любых блефов." }
+    ];
+
+    let xp = Number(localStorage.getItem("pl_xp") || 0);
+    let hearts = Number(localStorage.getItem("pl_hearts") || 5);
+    let done = JSON.parse(localStorage.getItem("pl_done") || "[]");
+    let currentIdx = 0;
+
+    function updateStats() {
+      document.getElementById("xpVal").textContent = xp;
+      document.getElementById("heartsVal").textContent = hearts;
+      document.getElementById("qHearts").textContent = hearts;
+      localStorage.setItem("pl_xp", xp);
+      localStorage.setItem("pl_hearts", hearts);
+      localStorage.setItem("pl_done", JSON.stringify(done));
+    }
+
+    function renderHome() {
+      const beg = document.getElementById("begGrid");
+      const mid = document.getElementById("midGrid");
+      beg.innerHTML = ""; mid.innerHTML = "";
+      lessons.forEach((l, i) => {
+        const b = document.createElement("button");
+        b.className = "lesson-btn" + (l.lvl === 2 ? " mid" : "") + (done.includes(i) ? " done" : "");
+        b.textContent = (done.includes(i) ? "✅ " : "") + l.title;
+        b.onclick = () => openLesson(i);
+        (l.lvl === 1 ? beg : mid).appendChild(b);
+      });
+      updateStats();
+    }
+
+    function openLesson(i) {
+      currentIdx = i;
+      const l = lessons[i];
+      document.getElementById("homeScreen").classList.remove("active");
+      document.getElementById("quizScreen").classList.add("active");
+      document.getElementById("qText").textContent = l.q;
+      document.getElementById("progFill").style.width = ((i + 1) / lessons.length * 100) + "%";
+      document.getElementById("feedback").className = "feedback";
+
+      const cardsDiv = document.getElementById("qCards");
+      cardsDiv.innerHTML = "";
+      l.cards.forEach(c => {
+        const d = document.createElement("div");
+        d.className = "card" + (c.includes("♥") || c.includes("♦") ? " red" : "");
+        d.textContent = c;
+        cardsDiv.appendChild(d);
+      });
+
+      const optsDiv = document.getElementById("qOptions");
+      optsDiv.innerHTML = "";
+      l.opts.forEach((o, oi) => {
+        const b = document.createElement("button");
+        b.className = "opt-btn";
+        b.textContent = o;
+        b.onclick = () => answer(oi, b);
+        optsDiv.appendChild(b);
+      });
+    }
+
+    function answer(oi, btn) {
+      if (document.getElementById("feedback").classList.contains("show")) return;
+      const l = lessons[currentIdx];
+      const fb = document.getElementById("feedback");
+      const title = document.getElementById("fbTitle");
+      const desc = document.getElementById("fbDesc");
+      const nextBtn = document.getElementById("nextBtn");
+
+      if (oi === l.ans) {
+        btn.classList.add("correct");
+        xp += 10;
+        if (!done.includes(currentIdx)) done.push(currentIdx);
+        fb.className = "feedback show ok";
+        title.textContent = "✅ Верно! +10 XP";
+        nextBtn.className = "next-btn";
+      } else {
+        btn.classList.add("wrong");
+        hearts = Math.max(0, hearts - 1);
+        fb.className = "feedback show bad";
+        title.textContent = "❌ Не совсем так";
+        nextBtn.className = "next-btn bad";
+      }
+      desc.textContent = l.exp;
+      updateStats();
+    }
+
+    function nextQuestion() {
+      if (currentIdx + 1 < lessons.length) {
+        openLesson(currentIdx + 1);
+      } else {
+        goHome();
+      }
+    }
+
+    function goHome() {
+      document.getElementById("quizScreen").classList.remove("active");
+      document.getElementById("homeScreen").classList.add("active");
+      renderHome();
+    }
+
+    renderHome();
+  </script>
+</body>
+</html>
