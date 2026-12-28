@@ -74,7 +74,8 @@
       background: #1b2a31; border: 2px solid #37464f; border-radius: 16px;
       padding: 20px 16px; display: flex; flex-direction: column; gap: 12px; margin-top: 16px;
     }
-    .err { background: #131f24; border-left: 3px solid #ff4b4b; border-radius: 10px; padding: 10px; font-size: 13px; line-height: 1.4; }
+    .err { background: #131f24; border-left: 3px solid #ff4b4b; border-radius: 10px; padding: 10px; font-size: 13px; line-height: 1.4; display: flex; flex-direction: column; gap: 4px; }
+    .err-exp { color: #94a3b8; }
   </style>
 </head>
 <body>
@@ -149,6 +150,7 @@
   <script>
     const REFILL = 600000;
     const GOAL = 50;
+    const MAX_HP = 5;
     const LESSONS = [
       [1, "1. Старшая карта", "Что сильнее: пара или старшая карта?", ["A♠", "K♦"], ["Пара", "Старшая карта"], 0, "Любая пара сильнее старшей карты."],
       [1, "2. Пара", "A-K на руках, доска A-7-2. Что у вас?", ["A♥", "K♣"], ["Пара тузов", "Две пары"], 0, "Туз на руке + туз на доске = пара."],
@@ -177,17 +179,21 @@
     ];
 
     const el = (id) => document.getElementById(id);
-    const dayKey = () => new Date().toISOString().slice(0, 10);
+    const localDayKey = (offsetDays = 0) => {
+      const d = new Date(Date.now() + offsetDays * 86400000);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    };
 
     let xp = Number(localStorage.getItem("pl_xp") || 0);
-    let hp = Number(localStorage.getItem("pl_hp") ?? 5);
+    let hp = Math.min(MAX_HP, Math.max(0, Number(localStorage.getItem("pl_hp") ?? MAX_HP)));
     let ts = Number(localStorage.getItem("pl_ts") || Date.now());
     let streak = Number(localStorage.getItem("pl_st") || 0);
     let lastDay = localStorage.getItem("pl_ld") || "";
-    let dayXp = Number(localStorage.getItem("pl_dx_" + dayKey()) || 0);
+    let dayXp = Number(localStorage.getItem("pl_dx_" + localDayKey()) || 0);
     let done = JSON.parse(localStorage.getItem("pl_dn") || "[]");
     let snd = localStorage.getItem("pl_snd") !== "0";
 
+    let audioCtx = null;
     let queue = [];
     let pos = 0;
     let practice = false;
@@ -200,49 +206,47 @@
       if (!snd) return;
       try {
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        const ctx = new AudioCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        if (!AudioCtx) return;
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
         osc.frequency.value = freq;
         gain.gain.value = 0.07;
         osc.connect(gain);
-        gain.connect(ctx.destination);
+        gain.connect(audioCtx.destination);
         osc.start();
-        osc.stop(ctx.currentTime + dur);
+        osc.stop(audioCtx.currentTime + dur);
       } catch {}
     }
 
-    function toggleSnd() {
-      snd = !snd;
-      localStorage.setItem("pl_snd", snd ? "1" : "0");
-      renderHud();
-    }
-
-    function syncHp() {
-      if (hp >= 5) {
-        ts = Date.now();
-        return;
-      }
-      const now = Date.now();
-      const gained = Math.floor((now - ts) / REFILL);
-      if (gained > 0) {
-        hp = Math.min(5, hp + gained);
-        ts = hp >= 5 ? now : ts + gained * REFILL;
-      }
-    }
-
     function save() {
-      localStorage.setItem("pl_xp", xp);
-      localStorage.setItem("pl_hp", hp);
-      localStorage.setItem("pl_ts", ts);
-      localStorage.setItem("pl_st", streak);
+      localStorage.setItem("pl_xp", String(xp));
+      localStorage.setItem("pl_hp", String(hp));
+      localStorage.setItem("pl_ts", String(ts));
+      localStorage.setItem("pl_st", String(streak));
       localStorage.setItem("pl_ld", lastDay);
-      localStorage.setItem("pl_dx_" + dayKey(), dayXp);
+      localStorage.setItem("pl_dx_" + localDayKey(), String(dayXp));
       localStorage.setItem("pl_dn", JSON.stringify(done));
     }
 
+    function syncHp() {
+      const now = Date.now();
+      if (hp >= MAX_HP) {
+        ts = now;
+        return false;
+      }
+      const gained = Math.floor((now - ts) / REFILL);
+      if (gained > 0) {
+        hp = Math.min(MAX_HP, hp + gained);
+        ts = hp >= MAX_HP ? now : ts + gained * REFILL;
+        save();
+        return true;
+      }
+      return false;
+    }
+
     function renderHud() {
-      syncHp();
       el("xp").textContent = xp;
       el("hp").textContent = hp;
       el("qHp").textContent = hp;
@@ -250,16 +254,24 @@
       el("dayXp").textContent = dayXp;
       el("dayBar").style.width = Math.min(100, (dayXp / GOAL) * 100) + "%";
       el("sndBtn").textContent = snd ? "🔊" : "🔇";
+      renderRefillLabel();
+    }
 
-      if (hp >= 5) {
+    function renderRefillLabel() {
+      if (hp >= MAX_HP) {
         el("refill").textContent = "❤️ полные";
-      } else {
-        const rem = Math.max(0, REFILL - ((Date.now() - ts) % REFILL));
-        const min = Math.floor(rem / 60000);
-        const sec = Math.floor((rem % 60000) / 1000);
-        el("refill").textContent = `+1 ❤️ ${min}:${String(sec).padStart(2, "0")}`;
+        return;
       }
-      save();
+      const rem = Math.max(0, REFILL - ((Date.now() - ts) % REFILL));
+      const min = Math.floor(rem / 60000);
+      const sec = Math.floor((rem % 60000) / 1000);
+      el("refill").textContent = `+1 ❤️ ${min}:${String(sec).padStart(2, "0")}`;
+    }
+
+    function toggleSnd() {
+      snd = !snd;
+      localStorage.setItem("pl_snd", snd ? "1" : "0");
+      renderHud();
     }
 
     function show(id) {
@@ -273,6 +285,7 @@
     }
 
     function renderHome() {
+      syncHp();
       renderHud();
       const beg = el("beg");
       const mid = el("mid");
@@ -290,6 +303,7 @@
 
     function startLesson(idx) {
       syncHp();
+      renderHud();
       if (hp <= 0) {
         show("out");
         return;
@@ -314,7 +328,7 @@
     }
 
     function refillTest() {
-      hp = 5;
+      hp = MAX_HP;
       ts = Date.now();
       save();
       goHome();
@@ -367,10 +381,9 @@
         dayXp += gain;
         sessionXp += gain;
 
-        const today = dayKey();
+        const today = localDayKey();
         if (lastDay !== today) {
-          const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-          streak = lastDay === yesterday ? streak + 1 : 1;
+          streak = lastDay === localDayKey(-1) ? streak + 1 : 1;
           lastDay = today;
         }
         if (!practice && !done.includes(idx)) done.push(idx);
@@ -386,7 +399,7 @@
         sessionErrs.push({ t: item[1], c: item[4][optIdx], r: item[4][item[5]], e: item[6] });
 
         if (!practice) {
-          if (hp === 5) ts = Date.now();
+          if (hp === MAX_HP) ts = Date.now();
           hp = Math.max(0, hp - 1);
         }
         fb.className = "fb show bad";
@@ -401,7 +414,24 @@
       }
 
       el("fbDesc").textContent = item[6];
+      save();
       renderHud();
+    }
+
+    function renderErrors() {
+      const wrap = el("sumErrs");
+      wrap.innerHTML = "";
+      sessionErrs.forEach((e) => {
+        const box = document.createElement("div");
+        box.className = "err";
+        const head = document.createElement("strong");
+        head.textContent = `${e.t}: ${e.c} → ${e.r}`;
+        const exp = document.createElement("span");
+        exp.className = "err-exp";
+        exp.textContent = e.e;
+        box.append(head, exp);
+        wrap.appendChild(box);
+      });
     }
 
     function nextQ() {
@@ -414,14 +444,16 @@
         renderQ();
       } else {
         el("sumLine").textContent = `+${sessionXp} XP • Ошибок: ${sessionErrs.length}`;
-        el("sumErrs").innerHTML = sessionErrs
-          .map((e) => `<div class="err"><b>${e.t}</b>: ${e.c} → ${e.r}<br><span style="color:#94a3b8">${e.e}</span></div>`)
-          .join("");
+        renderErrors();
         show("sum");
       }
     }
 
-    setInterval(renderHud, 1000);
+    setInterval(() => {
+      if (syncHp()) renderHud();
+      else renderRefillLabel();
+    }, 1000);
+
     renderHome();
   </script>
 </body>
